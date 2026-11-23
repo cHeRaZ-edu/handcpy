@@ -47,16 +47,21 @@ cmd_pair() {
 
 cmd_connect() {
     [[ -n "$DEVICE" ]] || die "No hay DEVICE guardado. Corre: ./handcpy.sh pair"
-    if adb devices | grep -q "^${DEVICE}[[:space:]]*device"; then
+    local out
+    out="$(adb devices 2>&1 || true)"
+    if grep -q "^${DEVICE}[[:space:]]*device" <<<"$out"; then
         return 0
     fi
     log "Conectando a $DEVICE..."
-    if ! adb connect "$DEVICE" | grep -q "connected"; then
-        log "No conectó. El puerto cambia cada vez que reactivas la depuración inalámbrica."
+    out="$(adb connect "$DEVICE" 2>&1 || true)"
+    if ! grep -q "connected to" <<<"$out"; then
+        log "No conectó ($out). El puerto cambia cada vez que reactivas la depuración inalámbrica."
         read -rp "Nuevo IP:PUERTO de conexión: " conn_addr
-        adb connect "$conn_addr" | grep -q "connected" || die "Tampoco conectó."
+        out="$(adb connect "$conn_addr" 2>&1 || true)"
+        grep -q "connected to" <<<"$out" || die "Tampoco conectó: $out"
         save_device "$conn_addr"
     fi
+    return 0
 }
 
 build_args() {
@@ -70,9 +75,14 @@ build_args() {
         --fullscreen
         --print-fps
     )
-    [[ "$SCREEN_OFF" == "1" ]] && ARGS+=(--turn-screen-off)
-    # shellcheck disable=SC2206
-    [[ -n "$EXTRA_ARGS" ]] && ARGS+=($EXTRA_ARGS)
+    if [[ "$SCREEN_OFF" == "1" ]]; then
+        ARGS+=(--turn-screen-off)
+    fi
+    if [[ -n "$EXTRA_ARGS" ]]; then
+        # shellcheck disable=SC2206
+        ARGS+=($EXTRA_ARGS)
+    fi
+    return 0
 }
 
 cmd_run() {
