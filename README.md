@@ -32,6 +32,27 @@ Los flags extra se pasan directo a scrcpy: `./handcpy.sh run --no-audio`.
 
 La config (resolución, bitrate, codec, etc.) vive en `~/.config/handcpy/handcpy.conf`.
 
+## Tipo de control (Xbox o PlayStation)
+
+Por default scrcpy presenta el control a Android como **Xbox 360**. Si el juego cambia sus íconos según el control (por ejemplo, MH Outlanders muestra los de PlayStation con un DualShock), puedes compilarlo como **DualShock 4**:
+
+```bash
+PAD_TYPE=ds4 SKIP_APT=1 ./install.sh    # PlayStation (✕ ○ □ △)
+PAD_TYPE=xbox SKIP_APT=1 ./install.sh   # volver a Xbox
+```
+
+El mapeo es por posición: el botón de abajo del Joy-Con es ✕, el de la derecha ○, el de la izquierda □ y el de arriba △.
+
+Para ver cómo lo detecta Android, corre en otra terminal mientras juegas:
+
+```bash
+./handcpy.sh pad
+```
+
+Debe decir `vendor=0x054c, product=0x09cc` y `KeyLayoutFile: .../Vendor_054c_Product_09cc.kl`.
+
+El parche (`patches/ds4.patch`) solo toca el cliente de scrcpy: cambia el VID/PID y el nombre, y reacomoda botones y ejes al layout del DS4. Solo se probó con `--gamepad=uhid`.
+
 ## Atajos útiles de scrcpy
 
 - `Alt+F`: fullscreen on/off

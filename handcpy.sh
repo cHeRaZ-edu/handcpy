@@ -100,6 +100,12 @@ cmd_usb() {
 
 cmd_check() {
     log "scrcpy:"; scrcpy --version 2>/dev/null | head -1 || echo "  NO instalado (corre ./install.sh)"
+    log "Tipo de control compilado:"
+    if grep -q "Wireless Controller" "$(command -v scrcpy 2>/dev/null || echo /dev/null)" 2>/dev/null; then
+        echo "  ds4 (DualShock 4)"
+    else
+        echo "  xbox (Xbox 360)"
+    fi
     log "SDL3:";   pkg-config --modversion sdl3 2>/dev/null || echo "  no encontrado"
     log "adb devices:"; adb devices 2>/dev/null || echo "  adb NO instalado"
     log "Gamepads que ve el kernel:"
@@ -108,6 +114,16 @@ cmd_check() {
     cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || true
     cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq 2>/dev/null || true
     log "Config: $CONF"
+}
+
+cmd_pad() {
+    # Corre esto en otra terminal MIENTRAS scrcpy está abierto
+    cmd_connect
+    log "Cómo ve Android el control virtual (nombre, VID/PID, mapa de botones):"
+    adb -s "$DEVICE" shell dumpsys input \
+        | grep -E -A14 '^\s+[0-9]+: (Wireless Controller|Microsoft X-Box 360 Pad)$' \
+        | grep -E 'Wireless|X-Box|Identifier|KeyLayoutFile|Sources' \
+        || echo "  No aparece. ¿Está scrcpy corriendo con --gamepad=uhid?"
 }
 
 usage() {
@@ -119,6 +135,7 @@ uso: ./handcpy.sh <comando> [flags extra de scrcpy]
   run       conectar y jugar por Wi-Fi
   usb       jugar por cable USB-C
   check     diagnóstico (scrcpy, SDL3, adb, gamepads, CPU)
+  pad       cómo ve Android el control (córrelo con scrcpy abierto)
 
 Config: $CONF
 EOF
@@ -130,5 +147,6 @@ case "${1:-}" in
     run)     shift; cmd_run "$@" ;;
     usb)     shift; cmd_usb "$@" ;;
     check)   shift; cmd_check ;;
+    pad)     shift; cmd_pad ;;
     *)       usage ;;
 esac

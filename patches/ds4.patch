@@ -1,0 +1,121 @@
+diff --git a/app/src/hid/hid_gamepad.c b/app/src/hid/hid_gamepad.c
+index 842eae9..25da730 100644
+--- a/app/src/hid/hid_gamepad.c
++++ b/app/src/hid/hid_gamepad.c
+@@ -54,10 +54,10 @@ static const uint8_t SC_HID_GAMEPAD_REPORT_DESC[] = {
+     0x09, 0x30,
+     // Usage (Y)   Left stick y
+     0x09, 0x31,
+-    // Usage (Rx)  Right stick x
+-    0x09, 0x33,
+-    // Usage (Ry)  Right stick y
+-    0x09, 0x34,
++    // Usage (Z)   Right stick x  [handcpy ds4]
++    0x09, 0x32,
++    // Usage (Rz)  Right stick y  [handcpy ds4]
++    0x09, 0x35,
+     // Logical Minimum (0)
+     0x15, 0x00,
+     // Logical Maximum (65535)
+@@ -72,10 +72,10 @@ static const uint8_t SC_HID_GAMEPAD_REPORT_DESC[] = {
+ 
+     // Usage Page (Generic Desktop)
+     0x05, 0x01,
+-    // Usage (Z)
+-    0x09, 0x32,
+-    // Usage (Rz)
+-    0x09, 0x35,
++    // Usage (Rx)  L2  [handcpy ds4]
++    0x09, 0x33,
++    // Usage (Ry)  R2  [handcpy ds4]
++    0x09, 0x34,
+     // Logical Minimum (0)
+     0x15, 0x00,
+     // Logical Maximum (32767)
+@@ -330,29 +330,30 @@ sc_hid_gamepad_event_from_slot(uint16_t hid_id,
+ 
+ static uint32_t
+ sc_hid_gamepad_get_button_id(enum sc_gamepad_button button) {
++    // [handcpy ds4] orden de botones de Vendor_054c_Product_09cc.kl
+     switch (button) {
+-        case SC_GAMEPAD_BUTTON_SOUTH:
++        case SC_GAMEPAD_BUTTON_WEST:            // Square
+             return 0x0001;
+-        case SC_GAMEPAD_BUTTON_EAST:
++        case SC_GAMEPAD_BUTTON_SOUTH:           // Cross
+             return 0x0002;
+-        case SC_GAMEPAD_BUTTON_WEST:
++        case SC_GAMEPAD_BUTTON_EAST:            // Circle
++            return 0x0004;
++        case SC_GAMEPAD_BUTTON_NORTH:           // Triangle
+             return 0x0008;
+-        case SC_GAMEPAD_BUTTON_NORTH:
++        case SC_GAMEPAD_BUTTON_LEFT_SHOULDER:   // L1
+             return 0x0010;
+-        case SC_GAMEPAD_BUTTON_BACK:
++        case SC_GAMEPAD_BUTTON_RIGHT_SHOULDER:  // R1
++            return 0x0020;
++        case SC_GAMEPAD_BUTTON_BACK:            // Share
++            return 0x0100;
++        case SC_GAMEPAD_BUTTON_START:           // Options
++            return 0x0200;
++        case SC_GAMEPAD_BUTTON_LEFT_STICK:      // L3
+             return 0x0400;
+-        case SC_GAMEPAD_BUTTON_GUIDE:
+-            return 0x1000;
+-        case SC_GAMEPAD_BUTTON_START:
++        case SC_GAMEPAD_BUTTON_RIGHT_STICK:     // R3
+             return 0x0800;
+-        case SC_GAMEPAD_BUTTON_LEFT_STICK:
+-            return 0x2000;
+-        case SC_GAMEPAD_BUTTON_RIGHT_STICK:
+-            return 0x4000;
+-        case SC_GAMEPAD_BUTTON_LEFT_SHOULDER:
+-            return 0x0040;
+-        case SC_GAMEPAD_BUTTON_RIGHT_SHOULDER:
+-            return 0x0080;
++        case SC_GAMEPAD_BUTTON_GUIDE:           // PS
++            return 0x1000;
+         case SC_GAMEPAD_BUTTON_DPAD_UP:
+             return SC_GAMEPAD_BUTTONS_BIT_DPAD_UP;
+         case SC_GAMEPAD_BUTTON_DPAD_DOWN:
+@@ -438,10 +439,20 @@ sc_hid_gamepad_generate_input_from_axis(struct sc_hid_gamepad *hid,
+         case SC_GAMEPAD_AXIS_LEFT_TRIGGER:
+             // Trigger is always positive between 0 and 32767
+             slot->axis_left_trigger = MAX(0, event->value);
++            if (slot->axis_left_trigger > 8192) {   // [handcpy ds4] L2 digital
++                slot->buttons |= 0x0040;
++            } else {
++                slot->buttons &= ~UINT32_C(0x0040);
++            }
+             break;
+         case SC_GAMEPAD_AXIS_RIGHT_TRIGGER:
+             // Trigger is always positive between 0 and 32767
+             slot->axis_right_trigger = MAX(0, event->value);
++            if (slot->axis_right_trigger > 8192) {  // [handcpy ds4] R2 digital
++                slot->buttons |= 0x0080;
++            } else {
++                slot->buttons &= ~UINT32_C(0x0080);
++            }
+             break;
+         default:
+             return false;
+diff --git a/app/src/uhid/gamepad_uhid.c b/app/src/uhid/gamepad_uhid.c
+index 2ae9bb7..da71eec 100644
+--- a/app/src/uhid/gamepad_uhid.c
++++ b/app/src/uhid/gamepad_uhid.c
+@@ -12,10 +12,10 @@
+ /** Downcast gamepad processor to sc_gamepad_uhid */
+ #define DOWNCAST(GP) container_of(GP, struct sc_gamepad_uhid, gamepad_processor)
+ 
+-// Xbox 360
+-#define SC_GAMEPAD_UHID_VENDOR_ID UINT16_C(0x045e)
+-#define SC_GAMEPAD_UHID_PRODUCT_ID UINT16_C(0x028e)
+-#define SC_GAMEPAD_UHID_NAME "Microsoft X-Box 360 Pad"
++// DualShock 4 v2 [handcpy ds4]
++#define SC_GAMEPAD_UHID_VENDOR_ID UINT16_C(0x054c)
++#define SC_GAMEPAD_UHID_PRODUCT_ID UINT16_C(0x09cc)
++#define SC_GAMEPAD_UHID_NAME "Wireless Controller"
+ 
+ static void
+ sc_gamepad_uhid_send_input(struct sc_gamepad_uhid *gamepad,
