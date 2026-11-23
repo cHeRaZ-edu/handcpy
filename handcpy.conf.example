@@ -1,0 +1,11 @@
+# handcpy - config (se copia a ~/.config/handcpy/handcpy.conf la primera vez)
+
+DEVICE=""            # ip:puerto del cel; lo llena "./handcpy.sh pair"
+MAX_SIZE=1280        # resolución máxima del lado largo
+MAX_FPS=60
+VIDEO_CODEC=h264     # h264 | h265 | av1  (h264 = el más ligero de decodificar)
+VIDEO_BIT_RATE=8M    # bájalo si hay tirones por Wi-Fi (4M, 6M)
+GAMEPAD=uhid         # uhid (Wi-Fi o USB) | aoa (solo USB) | disabled
+HWDEC=disabled       # disabled | auto
+SCREEN_OFF=1         # 1 = apaga la pantalla del cel
+EXTRA_ARGS=""        # ej: "--no-audio" o "--render-driver=opengles2"
