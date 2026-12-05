@@ -24,6 +24,7 @@ En el cel: **Opciones de desarrollador → Depuración inalámbrica**.
 ```bash
 ./handcpy.sh pair    # una sola vez
 ./handcpy.sh run     # jugar por Wi-Fi
+./handcpy.sh ip 192.168.1.20:41234   # cambiaste de red / de puerto: reasigna y reconecta
 ./handcpy.sh usb     # jugar por cable
 ./handcpy.sh check   # diagnóstico
 ```

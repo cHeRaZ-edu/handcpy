@@ -45,23 +45,54 @@ cmd_pair() {
     log "Guardado en $CONF. Ya puedes: ./handcpy.sh run"
 }
 
-cmd_connect() {
-    [[ -n "$DEVICE" ]] || die "No hay DEVICE guardado. Corre: ./handcpy.sh pair"
+CONNECT_TIMEOUT="${CONNECT_TIMEOUT:-5}"   # segundos antes de rendirse con una IP muerta
+
+# adb connect con timeout: con una IP de otra red se queda colgado ~1 min
+try_connect() {
     local out
-    out="$(adb devices 2>&1 || true)"
-    if grep -q "^${DEVICE}[[:space:]]*device" <<<"$out"; then
+    out="$(timeout "$CONNECT_TIMEOUT" adb connect "$1" 2>&1 || true)"
+    if grep -q "connected to" <<<"$out"; then
+        return 0
+    fi
+    log "No conectó a $1 ${out:+($out)}"
+    return 1
+}
+
+# Pregunta IP:PUERTO (o lo toma de $1), conecta y lo guarda
+set_device() {
+    local addr="${1:-}"
+    if [[ -z "$addr" ]]; then
+        log "En el cel: Depuración inalámbrica → el IP:PUERTO de arriba (NO el de vinculación)"
+        read -rp "IP:PUERTO de conexión: " addr
+    fi
+    [[ "$addr" == *:* ]] || die "Formato esperado IP:PUERTO (ej. 192.168.1.20:41234)"
+    [[ -n "$DEVICE" && "$DEVICE" != "$addr" ]] && adb disconnect "$DEVICE" >/dev/null 2>&1 || true
+    try_connect "$addr" || die "Tampoco conectó a $addr. ¿Misma red? ¿Depuración inalámbrica activa?"
+    save_device "$addr"
+    log "Guardado $addr en $CONF"
+}
+
+cmd_connect() {
+    # ./handcpy.sh connect IP:PUERTO  → reasigna directo
+    if [[ -n "${1:-}" ]]; then
+        set_device "$1"
+        return 0
+    fi
+    [[ -n "$DEVICE" ]] || die "No hay DEVICE guardado. Corre: ./handcpy.sh pair"
+    if adb devices 2>/dev/null | grep -q "^${DEVICE}[[:space:]]*device"; then
         return 0
     fi
     log "Conectando a $DEVICE..."
-    out="$(adb connect "$DEVICE" 2>&1 || true)"
-    if ! grep -q "connected to" <<<"$out"; then
-        log "No conectó ($out). El puerto cambia cada vez que reactivas la depuración inalámbrica."
-        read -rp "Nuevo IP:PUERTO de conexión: " conn_addr
-        out="$(adb connect "$conn_addr" 2>&1 || true)"
-        grep -q "connected to" <<<"$out" || die "Tampoco conectó: $out"
-        save_device "$conn_addr"
+    if ! try_connect "$DEVICE"; then
+        log "El puerto cambia cada vez que reactivas la depuración inalámbrica (y la IP si cambias de red)."
+        set_device
     fi
     return 0
+}
+
+cmd_ip() {
+    # ./handcpy.sh ip [IP:PUERTO]  → olvida la IP vieja, conecta a la nueva y la guarda
+    set_device "${1:-}"
 }
 
 build_args() {
@@ -131,8 +162,9 @@ usage() {
 uso: ./handcpy.sh <comando> [flags extra de scrcpy]
 
   pair      vincular el cel por depuración inalámbrica (una vez)
-  connect   reconectar al cel guardado
-  run       conectar y jugar por Wi-Fi
+  connect   reconectar al cel guardado (o: connect IP:PUERTO)
+  ip        cambiar IP:PUERTO guardado y reconectar (ip [IP:PUERTO])
+  run      conectar y jugar por Wi-Fi
   usb       jugar por cable USB-C
   check     diagnóstico (scrcpy, SDL3, adb, gamepads, CPU)
   pad       cómo ve Android el control (córrelo con scrcpy abierto)
@@ -143,7 +175,8 @@ EOF
 
 case "${1:-}" in
     pair)    shift; cmd_pair ;;
-    connect) shift; cmd_connect && log "Conectado a $DEVICE" ;;
+    connect) shift; cmd_connect "${1:-}" && log "Conectado a $DEVICE" ;;
+    ip)      shift; cmd_ip "${1:-}" ;;
     run)     shift; cmd_run "$@" ;;
     usb)     shift; cmd_usb "$@" ;;
     check)   shift; cmd_check ;;
